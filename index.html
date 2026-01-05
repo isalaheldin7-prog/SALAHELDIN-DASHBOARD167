@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Trading Journal Pro | الإصدار المتقدم</title>
+    
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700&display=swap" rel="stylesheet">
+
+    <style>
+        :root {
+            --bg: #0f172a; --card: #1e293b; --primary: #3b82f6; 
+            --success: #10b981; --danger: #ef4444; --text: #f1f5f9;
+            --gray: #94a3b8;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Cairo', sans-serif; }
+        body { background: var(--bg); color: var(--text); display: flex; min-height: 100vh; overflow: hidden; }
+
+        /* القائمة الجانبية */
+        aside { width: 260px; background: var(--card); border-left: 1px solid #334155; display: flex; flex-direction: column; }
+        .nav-item { padding: 15px 25px; cursor: pointer; display: flex; align-items: center; gap: 12px; color: var(--gray); transition: 0.3s; }
+        .nav-item:hover, .nav-item.active { background: #334155; color: var(--primary); border-right: 4px solid var(--primary); }
+
+        /* المحتوى الرئيسي */
+        main { flex: 1; padding: 30px; overflow-y: auto; }
+        .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 30px; }
+        
+        /* بطاقات الإحصائيات */
+        .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 20px; }
+        .stat-card { background: var(--card); padding: 20px; border-radius: 15px; border: 1px solid #334155; transition: 0.3s; }
+        .stat-card:hover { transform: translateY(-5px); border-color: var(--primary); }
+        .stat-card h3 { font-size: 0.9rem; color: var(--gray); }
+        .stat-card p { font-size: 1.8rem; font-weight: bold; margin-top: 5px; }
+
+        /* الحاويات */
+        .page { display: none; animation: fadeIn 0.3s ease-in-out; }
+        .page.active { display: block; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+        /* الجداول والنماذج */
+        .table-container { background: var(--card); border-radius: 15px; overflow: hidden; margin-top: 20px; }
+        table { width: 100%; border-collapse: collapse; }
+        th { background: #334155; padding: 15px; text-align: right; color: var(--gray); font-size: 0.8rem; }
+        td { padding: 15px; border-bottom: 1px solid #334155; }
+        
+        input, select { background: #0f172a; border: 1px solid #334155; color: white; padding: 12px; border-radius: 8px; width: 100%; margin-top: 5px; }
+        .btn { background: var(--primary); color: white; border: none; padding: 12px 25px; border-radius: 8px; cursor: pointer; font-weight: bold; transition: 0.3s; }
+        .btn:hover { filter: brightness(1.2); }
+        .btn-danger { background: var(--danger); }
+
+        .tag { padding: 4px 8px; border-radius: 5px; font-size: 0.7rem; font-weight: bold; }
+        .tag-buy { background: rgba(16, 185, 129, 0.2); color: var(--success); }
+        .tag-sell { background: rgba(239, 68, 68, 0.2); color: var(--danger); }
+    </style>
+</head>
+<body>
+
+    <aside>
+        <div style="padding: 30px; text-align: center;">
+            <h2 style="color: var(--primary); letter-spacing: 2px;">PRO JOURNAL</h2>
+        </div>
+        <div class="nav-item active" onclick="switchPage('dash')"><i class="fas fa-th-large"></i> لوحة التحكم</div>
+        <div class="nav-item" onclick="switchPage('add')"><i class="fas fa-plus-circle"></i> إضافة صفقة</div>
+        <div class="nav-item" onclick="switchPage('logs')"><i class="fas fa-history"></i> سجل العمليات</div>
+        <div class="nav-item" onclick="switchPage('calc')"><i class="fas fa-calculator"></i> حاسبة المخاطر</div>
+        
+        <div style="margin-top: auto; padding: 20px;">
+            <button class="btn btn-danger" style="width: 100%;" onclick="resetApp()">تصفير البيانات</button>
+        </div>
+    </aside>
+
+    <main>
+        <div id="dash" class="page active">
+            <div class="header"><h1>نظرة عامة</h1><p id="currentDate"></p></div>
+            <div class="stats-grid">
+                <div class="stat-card"><h3>الرصيد الحالي</h3><p id="stat-bal">$0</p></div>
+                <div class="stat-card"><h3>صافي الربح</h3><p id="stat-pnl">$0</p></div>
+                <div class="stat-card"><h3>نسبة النجاح</h3><p id="stat-wr">0%</p></div>
+                <div class="stat-card"><h3>إجمالي الصفقات</h3><p id="stat-count">0</p></div>
+            </div>
+            <div class="card" style="background: var(--card); padding: 20px; border-radius: 15px; margin-top: 30px;">
+                <h3>منحنى النمو (Equity)</h3>
+                <canvas id="equityChart" height="100"></canvas>
+            </div>
+        </div>
+
+        <div id="add" class="page">
+            <div class="header"><h1>إضافة صفقة جديدة</h1></div>
+            <div style="max-width: 800px; background: var(--card); padding: 30px; border-radius: 15px;">
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px;">
+                    <div><label>الزوج/الأداة</label><input type="text" id="t-pair" placeholder="مثلاً: Gold"></div>
+                    <div><label>النوع</label><select id="t-type"><option value="buy">شراء (Long)</option><option value="sell">بيع (Short)</option></select></div>
+                    <div><label>سعر الدخول</label><input type="number" id="t-entry" step="0.00001"></div>
+                    <div><label>سعر الخروج</label><input type="number" id="t-exit" step="0.00001"></div>
+                    <div><label>اللوت</label><input type="number" id="t-lot" step="0.01" value="0.10"></div>
+                    <div><label>الحالة النفسية</label><select id="t-mood"><option>واثق</option><option>قلق</option><option>طماع</option></select></div>
+                </div>
+                <button class="btn" style="margin-top: 20px; width: 100%;" onclick="saveTrade()">حفظ الصفقة فوراً</button>
+            </div>
+        </div>
+
+        <div id="logs" class="page">
+            <div class="header"><h1>تاريخ التداول</h1><button class="btn" onclick="exportData()">تصدير CSV</button></div>
+            <div class="table-container">
+                <table>
+                    <thead><tr><th>التاريخ</th><th>الأداة</th><th>النوع</th><th>اللوت</th><th>الدخول</th><th>الخروج</th><th>النتيجة ($)</th></tr></thead>
+                    <tbody id="logs-body"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <div id="calc" class="page">
+            <div class="header"><h1>حاسبة المخاطر الذكية</h1></div>
+            <div style="max-width: 500px; background: var(--card); padding: 30px; border-radius: 15px;">
+                <label>رأس المال الحالي</label><input type="number" id="c-bal" readonly>
+                <label style="margin-top: 15px; display: block;">المخاطرة المرغوبة (%)</label><input type="number" id="c-risk" value="1">
+                <label style="margin-top: 15px; display: block;">عدد نقاط الستوب لوز (Pips)</label><input type="number" id="c-sl" placeholder="مثلاً: 50">
+                <div style="margin-top: 25px; padding: 20px; background: #0f172a; border-radius: 10px; text-align: center;">
+                    <h2 style="color: var(--primary); font-size: 2rem;" id="res-lot">0.00</h2>
+                    <p style="color: var(--gray);">حجم اللوت المقترح</p>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        // البيانات
+        let trades = JSON.parse(localStorage.getItem('trading_pro_data')) || [];
+        let startingCapital = 10000;
+        let myChart;
+
+        // التنقل
+        function switchPage(id) {
+            document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+            document.querySelectorAll('.nav-item').forEach(i => i.classList.remove('active'));
+            document.getElementById(id).classList.add('active');
+            event.currentTarget.classList.add('active');
+            if(id === 'dash') updateUI();
+            if(id === 'calc') calculateLot();
+        }
+
+        // حفظ الصفقة
+        function saveTrade() {
+            const entry = parseFloat(document.getElementById('t-entry').value);
+            const exit = parseFloat(document.getElementById('t-exit').value);
+            const lot = parseFloat(document.getElementById('t-lot').value);
+            const type = document.getElementById('t-type').value;
+            const pair = document.getElementById('t-pair').value;
+
+            if(!entry || !exit) return alert("يرجى إكمال البيانات");
+
+            const multiplier = pair.toUpperCase().includes('USD') ? 100000 : 100; // تبسيط للذهب والعملات
+            const pnl = (type === 'buy' ? (exit - entry) : (entry - exit)) * (lot * multiplier);
+
+            const trade = {
+                id: Date.now(),
+                date: new Date().toLocaleDateString('ar-EG'),
+                pair: pair || 'غير معروف',
+                type, lot, entry, exit, pnl: parseFloat(pnl.toFixed(2))
+            };
+
+            trades.push(trade);
+            localStorage.setItem('trading_pro_data', JSON.stringify(trades));
+            alert('تم تسجيل الصفقة بنجاح!');
+            switchPage('dash');
+        }
+
+        // تحديث الواجهة
+        function updateUI() {
+            const totalPnL = trades.reduce((sum, t) => sum + t.pnl, 0);
+            const wins = trades.filter(t => t.pnl > 0).length;
+            
+            document.getElementById('stat-bal').innerText = `$${(startingCapital + totalPnL).toLocaleString()}`;
+            document.getElementById('stat-pnl').innerText = `$${totalPnL.toFixed(2)}`;
+            document.getElementById('stat-pnl').style.color = totalPnL >= 0 ? 'var(--success)' : 'var(--danger)';
+            document.getElementById('stat-wr').innerText = trades.length ? Math.round((wins/trades.length)*100)+'%' : '0%';
+            document.getElementById('stat-count').innerText = trades.length;
+            document.getElementById('c-bal').value = startingCapital + totalPnL;
+
+            const body = document.getElementById('logs-body');
+            body.innerHTML = trades.slice().reverse().map(t => `
+                <tr>
+                    <td>${t.date}</td>
+                    <td>${t.pair}</td>
+                    <td><span class="tag ${t.type === 'buy' ? 'tag-buy' : 'tag-sell'}">${t.type.toUpperCase()}</span></td>
+                    <td>${t.lot}</td>
+                    <td>${t.entry}</td>
+                    <td>${t.exit}</td>
+                    <td style="color:${t.pnl >= 0 ? 'var(--success)' : 'var(--danger)'}">${t.pnl}$</td>
+                </tr>
+            `).join('');
+
+            renderChart();
+        }
+
+        function calculateLot() {
+            const risk = parseFloat(document.getElementById('c-risk').value) / 100;
+            const sl = parseFloat(document.getElementById('c-sl').value);
+            const bal = parseFloat(document.getElementById('c-bal').value);
+            if(sl > 0) {
+                const lot = (bal * risk) / (sl * 10);
+                document.getElementById('res-lot').innerText = lot.toFixed(2);
+            }
+        }
+
+        function renderChart() {
+            const ctx = document.getElementById('equityChart').getContext('2d');
+            let balanceArr = [startingCapital];
+            let current = startingCapital;
+            trades.forEach(t => { current += t.pnl; balanceArr.push(current); });
+
+            if(myChart) myChart.destroy();
+            myChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: balanceArr.map((_, i) => i),
+                    datasets: [{
+                        label: 'المحفظة',
+                        data: balanceArr,
+                        borderColor: '#3b82f6',
+                        backgroundColor: 'rgba(59, 130, 246, 0.1)',
+                        fill: true,
+                        tension: 0.4,
+                        pointRadius: 0
+                    }]
+                },
+                options: { plugins: { legend: { display: false } }, scales: { x: { display: false } } }
+            });
+        }
+
+        function resetApp() { if(confirm('هل تريد مسح جميع البيانات؟')) { localStorage.clear(); location.reload(); } }
+
+        document.getElementById('currentDate').innerText = new Date().toLocaleDateString('ar-EG', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+        updateUI();
+    </script>
+</body>
+</html>
